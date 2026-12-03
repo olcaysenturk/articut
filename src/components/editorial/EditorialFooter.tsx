@@ -40,7 +40,7 @@ export function EditorialFooter({ className }: { className?: string }) {
             info@articut.com
             <FooterArrow />
           </a>
-          <a href="https://www.instagram.com/_articut_/" target="_blank" rel="noreferrer" className="footer-link-with-arrow">
+          <a href="https://www.instagram.com/articutofficial/" target="_blank" rel="noreferrer" className="footer-link-with-arrow">
             Instagram
             <FooterArrow />
           </a>

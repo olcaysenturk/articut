@@ -41,7 +41,7 @@ export function MobileFooter() {
             info@articut.com
             <FooterArrow />
           </a>
-          <a href="https://www.instagram.com/_articut_/" target="_blank" rel="noreferrer" className="footer-link-with-arrow block">
+          <a href="https://www.instagram.com/articutofficial/" target="_blank" rel="noreferrer" className="footer-link-with-arrow block">
             Instagram
             <FooterArrow />
           </a>

@@ -1,6 +1,8 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { getStore } from "@netlify/blobs";
 
 const CMS_STORE_NAME = "articut-cms";
@@ -12,21 +14,21 @@ function cmsStore() {
   const siteID = process.env.NETLIFY_SITE_ID;
   const token = process.env.NETLIFY_AUTH_TOKEN;
   const hasNetlifyRuntimeContext = process.env.NETLIFY === "true" || process.env.NODE_ENV === "production";
+  const options = { name: CMS_STORE_NAME, consistency: "strong" } as const;
 
   try {
-    if (!siteID || !token) {
-      // Netlify Functions expose the site context to @netlify/blobs.
-      // The explicit credentials remain supported for local/CI execution.
-      if (!hasNetlifyRuntimeContext) return null;
-      return getStore({ name: CMS_STORE_NAME, consistency: "strong" });
+    if (hasNetlifyRuntimeContext) {
+      // Explicit credentials override the context supplied by Netlify Functions.
+      try {
+        return getStore(options);
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "MissingBlobsEnvironmentError" || !siteID || !token) {
+          throw error;
+        }
+      }
     }
 
-    return getStore({
-      name: CMS_STORE_NAME,
-      consistency: "strong",
-      siteID,
-      token,
-    });
+    return siteID && token ? getStore({ ...options, siteID, token }) : null;
   } catch (error) {
     console.error("Netlify Blobs store initialization failed", error);
     // Allow production builds to use the checked-in CMS fallback when Blob
@@ -125,8 +127,40 @@ export async function uploadCmsMedia(file: File, baseName: string) {
 }
 
 export async function readCmsMedia(key: string) {
-  const store = cmsStore();
-  if (!store || !key.startsWith(`${CMS_MEDIA_PREFIX}/`)) return null;
+  const prefix = `${CMS_MEDIA_PREFIX}/`;
+  if (!key.startsWith(prefix)) return null;
 
-  return store.getWithMetadata(key, { type: "arrayBuffer" });
+  let blobError: unknown;
+  try {
+    const media = await cmsStore()?.getWithMetadata(key, { type: "arrayBuffer" });
+    if (media) return media;
+  } catch (error) {
+    blobError = error;
+    console.error("Netlify Blobs media read failed", { key, error });
+  }
+
+  const filename = key.slice(prefix.length);
+  if (/^[\w-][\w.-]*$/.test(filename)) {
+    try {
+      const data = await readFile(path.join(process.cwd(), "public", "uploads", "cms", filename));
+      return {
+        data: Uint8Array.from(data).buffer,
+        metadata: { contentType: bundledMediaContentTypes.get(path.extname(filename).toLowerCase()) },
+        etag: null,
+      };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+
+  if (blobError) throw blobError;
+  return null;
 }
+
+const bundledMediaContentTypes = new Map([
+  [".jpg", "image/jpeg"],
+  [".jpeg", "image/jpeg"],
+  [".png", "image/png"],
+  [".webp", "image/webp"],
+  [".mp4", "video/mp4"],
+]);

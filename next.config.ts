@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/cms-media{,/**}": ["./public/uploads/cms/*"],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "150mb",
